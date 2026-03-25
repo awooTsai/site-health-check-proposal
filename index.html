@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>網站健檢自動化 — 讓 10號不再分身乏術</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --pop-pink: #FF6B9D;
+    --pop-yellow: #FFC847;
+    --pop-blue: #4ECDC4;
+    --pop-purple: #A78BFA;
+    --pop-orange: #FF8C42;
+    --pop-green: #06D6A0;
+    --pop-red: #EF476F;
+    --pop-cyan: #26C6DA;
+    --bg-dark: #1A1A2E;
+    --bg-card: #16213E;
+    --text: #F0F0F0;
+    --text-dim: rgba(240,240,240,0.6);
+  }
+
+  body {
+    font-family: 'Noto Sans TC', -apple-system, sans-serif;
+    background: var(--bg-dark);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* ===== NAV ===== */
+  .nav {
+    position: fixed;
+    right: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .nav-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.3);
+    background: transparent;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .nav-dot.active {
+    background: var(--pop-pink);
+    border-color: var(--pop-pink);
+    transform: scale(1.2);
+    box-shadow: 0 0 12px rgba(255,107,157,0.5);
+  }
+
+  /* ===== SLIDES ===== */
+  .slide {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 60px 40px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Pop art background patterns */
+  .slide::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    opacity: 0.04;
+    pointer-events: none;
+  }
+
+  .slide:nth-child(odd)::before {
+    background: repeating-linear-gradient(
+      45deg, var(--pop-pink), var(--pop-pink) 2px, transparent 2px, transparent 20px
+    );
+  }
+
+  .slide:nth-child(even)::before {
+    background: radial-gradient(circle, var(--pop-blue) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  /* ===== TYPOGRAPHY ===== */
+  h1 {
+    font-size: clamp(2.2rem, 5vw, 4rem);
+    font-weight: 900;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 3.5vw, 2.5rem);
+    font-weight: 900;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+
+  .subtitle {
+    font-size: clamp(1rem, 2vw, 1.3rem);
+    color: var(--text-dim);
+    text-align: center;
+    max-width: 700px;
+    line-height: 1.8;
+  }
+
+  /* Pop color text */
+  .c-pink { color: var(--pop-pink); }
+  .c-yellow { color: var(--pop-yellow); }
+  .c-blue { color: var(--pop-blue); }
+  .c-purple { color: var(--pop-purple); }
+  .c-orange { color: var(--pop-orange); }
+  .c-green { color: var(--pop-green); }
+
+  /* ===== ANIMATIONS ===== */
+  .anim {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: all 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .anim.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Bouncing emoji */
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-8deg); }
+    75% { transform: rotate(8deg); }
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  @keyframes pop {
+    0% { transform: scale(0); opacity: 0; }
+    50% { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes sparkle {
+    0%, 100% { opacity: 0.4; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+
+  @keyframes slideRight {
+    from { transform: translateX(-30px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { border-color: rgba(255,255,255,0.1); }
+    50% { border-color: rgba(78, 205, 196, 0.4); }
+  }
+
+  .wiggle { animation: wiggle 2s ease-in-out infinite; display: inline-block; }
+  .float { animation: float 3s ease-in-out infinite; }
+  .float-d1 { animation: float 3s ease-in-out 0.3s infinite; }
+  .float-d2 { animation: float 3s ease-in-out 0.6s infinite; }
+
+  /* ===== SLIDE 1: TITLE ===== */
+  .title-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--pop-pink), var(--pop-purple));
+    padding: 8px 24px;
+    border-radius: 30px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+    animation: pop 0.6s ease-out both;
+  }
+
+  .title-main {
+    background: linear-gradient(135deg, var(--pop-yellow), var(--pop-orange), var(--pop-pink));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .title-sub {
+    font-size: clamp(1.1rem, 2vw, 1.5rem);
+    color: var(--text-dim);
+    margin-top: 16px;
+    font-weight: 300;
+  }
+
+  .title-mascot {
+    font-size: 80px;
+    margin-top: 32px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  /* ===== SLIDE 2: PROBLEM ===== */
+  .problem-scene {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    margin-top: 40px;
+    flex-wrap: wrap;
+  }
+
+  .person-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .person-bubble {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-card);
+    border: 2px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 12px 18px;
+    font-size: 14px;
+    animation: slideRight 0.5s ease-out both;
+    white-space: nowrap;
+  }
+
+  .person-bubble:nth-child(1) { animation-delay: 0.1s; }
+  .person-bubble:nth-child(2) { animation-delay: 0.3s; }
+  .person-bubble:nth-child(3) { animation-delay: 0.5s; }
+  .person-bubble:nth-child(4) { animation-delay: 0.7s; }
+
+  .person-bubble .emoji { font-size: 24px; }
+
+  .arrow-rain {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 24px;
+    animation: pulse-border 2s ease-in-out infinite;
+  }
+
+  .arrow-rain span {
+    opacity: 0;
+    animation: slideRight 0.4s ease-out forwards;
+  }
+  .arrow-rain span:nth-child(1) { animation-delay: 0.8s; }
+  .arrow-rain span:nth-child(2) { animation-delay: 1.0s; }
+  .arrow-rain span:nth-child(3) { animation-delay: 1.2s; }
+  .arrow-rain span:nth-child(4) { animation-delay: 1.4s; }
+
+  .victim-card {
+    background: linear-gradient(135deg, rgba(239,71,111,0.15), rgba(255,107,157,0.1));
+    border: 2px solid rgba(239,71,111,0.3);
+    border-radius: 20px;
+    padding: 24px;
+    text-align: center;
+    animation: pop 0.6s ease-out 1.6s both;
+  }
+
+  .victim-card .emoji { font-size: 56px; display: block; margin-bottom: 8px; }
+  .victim-card .name { font-size: 18px; font-weight: 700; }
+  .victim-card .status {
+    font-size: 13px;
+    color: var(--pop-red);
+    margin-top: 4px;
+    animation: sparkle 1.5s ease-in-out infinite;
+  }
+
+  .problem-stats {
+    display: flex;
+    gap: 20px;
+    margin-top: 36px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .stat-pill {
+    background: var(--bg-card);
+    border: 2px solid rgba(255,255,255,0.08);
+    border-radius: 40px;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    animation: pop 0.5s ease-out both;
+  }
+
+  .stat-pill:nth-child(1) { animation-delay: 0.2s; border-color: rgba(255,200,71,0.3); }
+  .stat-pill:nth-child(2) { animation-delay: 0.4s; border-color: rgba(255,107,157,0.3); }
+  .stat-pill:nth-child(3) { animation-delay: 0.6s; border-color: rgba(78,205,196,0.3); }
+
+  .stat-pill .num { font-weight: 900; font-size: 20px; }
+
+  /* ===== SLIDE 3: SOLUTION ===== */
+  .solution-diagram {
+    margin-top: 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: center;
+    max-width: 800px;
+    width: 100%;
+  }
+
+  .sol-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .sol-box {
+    background: var(--bg-card);
+    border-radius: 20px;
+    padding: 20px 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border: 2px solid rgba(255,255,255,0.06);
+    transition: all 0.3s;
+    animation: pop 0.5s ease-out both;
+  }
+
+  .sol-box:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+  }
+
+  .sol-box .icon { font-size: 36px; }
+  .sol-box .label { font-weight: 700; font-size: 16px; }
+  .sol-box .desc { font-size: 12px; color: var(--text-dim); }
+
+  .sol-box.pink { border-color: rgba(255,107,157,0.3); }
+  .sol-box.yellow { border-color: rgba(255,200,71,0.3); }
+  .sol-box.blue { border-color: rgba(78,205,196,0.3); }
+  .sol-box.purple { border-color: rgba(167,139,250,0.3); }
+
+  .sol-arrow {
+    font-size: 28px;
+    color: var(--text-dim);
+    animation: float 2s ease-in-out infinite;
+  }
+
+  .sol-arrow.down { transform: rotate(90deg); }
+
+  /* ===== SLIDE 4: WHAT IT SCANS ===== */
+  .scan-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    max-width: 900px;
+    width: 100%;
+    margin-top: 36px;
+  }
+
+  .scan-card {
+    background: var(--bg-card);
+    border: 2px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+    transition: all 0.3s;
+    animation: pop 0.4s ease-out both;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scan-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+  }
+
+  .scan-card:nth-child(1) { animation-delay: 0.05s; }
+  .scan-card:nth-child(1)::after { background: var(--pop-pink); }
+  .scan-card:nth-child(2) { animation-delay: 0.1s; }
+  .scan-card:nth-child(2)::after { background: var(--pop-yellow); }
+  .scan-card:nth-child(3) { animation-delay: 0.15s; }
+  .scan-card:nth-child(3)::after { background: var(--pop-blue); }
+  .scan-card:nth-child(4) { animation-delay: 0.2s; }
+  .scan-card:nth-child(4)::after { background: var(--pop-purple); }
+  .scan-card:nth-child(5) { animation-delay: 0.25s; }
+  .scan-card:nth-child(5)::after { background: var(--pop-orange); }
+  .scan-card:nth-child(6) { animation-delay: 0.3s; }
+  .scan-card:nth-child(6)::after { background: var(--pop-green); }
+  .scan-card:nth-child(7) { animation-delay: 0.35s; }
+  .scan-card:nth-child(7)::after { background: var(--pop-cyan); }
+  .scan-card:nth-child(8) { animation-delay: 0.4s; }
+  .scan-card:nth-child(8)::after { background: var(--pop-red); }
+
+  .scan-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255,255,255,0.15);
+  }
+
+  .scan-card .icon { font-size: 32px; margin-bottom: 8px; }
+  .scan-card .name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .scan-card .detail { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+
+  /* ===== SLIDE 5: BEFORE/AFTER ===== */
+  .compare-container {
+    display: flex;
+    gap: 24px;
+    margin-top: 40px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 850px;
+    width: 100%;
+  }
+
+  .compare-card {
+    flex: 1;
+    min-width: 300px;
+    max-width: 400px;
+    border-radius: 24px;
+    padding: 32px 28px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .compare-card.before {
+    background: linear-gradient(135deg, rgba(239,71,111,0.08), rgba(239,71,111,0.02));
+    border: 2px solid rgba(239,71,111,0.2);
+  }
+
+  .compare-card.after {
+    background: linear-gradient(135deg, rgba(6,214,160,0.08), rgba(78,205,196,0.02));
+    border: 2px solid rgba(6,214,160,0.2);
+  }
+
+  .compare-card .tag {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+  }
+
+  .before .tag { background: rgba(239,71,111,0.2); color: var(--pop-red); }
+  .after .tag { background: rgba(6,214,160,0.2); color: var(--pop-green); }
+
+  .compare-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .compare-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .compare-list .icon { font-size: 18px; flex-shrink: 0; margin-top: 2px; }
+
+  /* ===== SLIDE 6: BENEFITS ===== */
+  .benefit-row {
+    display: flex;
+    gap: 20px;
+    margin-top: 40px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 900px;
+  }
+
+  .benefit-card {
+    flex: 1;
+    min-width: 200px;
+    max-width: 260px;
+    background: var(--bg-card);
+    border: 2px solid rgba(255,255,255,0.06);
+    border-radius: 20px;
+    padding: 28px 22px;
+    text-align: center;
+    transition: all 0.3s;
+    animation: pop 0.5s ease-out both;
+  }
+
+  .benefit-card:nth-child(1) { animation-delay: 0.1s; }
+  .benefit-card:nth-child(2) { animation-delay: 0.2s; }
+  .benefit-card:nth-child(3) { animation-delay: 0.3s; }
+
+  .benefit-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(255,200,71,0.3);
+  }
+
+  .benefit-card .emoji { font-size: 48px; margin-bottom: 12px; display: block; }
+  .benefit-card h3 { font-size: 18px; margin-bottom: 8px; }
+  .benefit-card p { font-size: 14px; color: var(--text-dim); line-height: 1.6; }
+
+  /* ===== SLIDE 7: CTA ===== */
+  .cta-box {
+    background: linear-gradient(135deg, rgba(167,139,250,0.1), rgba(78,205,196,0.1));
+    border: 2px solid rgba(167,139,250,0.2);
+    border-radius: 24px;
+    padding: 40px;
+    text-align: center;
+    max-width: 600px;
+    margin-top: 36px;
+    animation: pulse-border 3s ease-in-out infinite;
+  }
+
+  .cta-box .big-emoji {
+    font-size: 64px;
+    margin-bottom: 16px;
+    display: block;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .cta-box h3 {
+    font-size: 22px;
+    margin-bottom: 12px;
+  }
+
+  .cta-box p {
+    font-size: 15px;
+    color: var(--text-dim);
+    line-height: 1.8;
+  }
+
+  /* Decorative floating shapes */
+  .deco {
+    position: absolute;
+    pointer-events: none;
+    opacity: 0.08;
+    font-size: 40px;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .slide { padding: 40px 20px; }
+    .compare-container { flex-direction: column; align-items: center; }
+    .nav { right: 10px; }
+    .nav-dot { width: 11px; height: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav"></nav>
+
+<!-- SLIDE 1: Title -->
+<section class="slide" id="slide-0">
+  <div class="title-badge">AP TEAM 提效方案</div>
+  <h1><span class="title-main">網站健檢自動化</span></h1>
+  <p class="title-sub">一行指令，搞定 80% 的基礎掃描工作</p>
+  <div class="title-mascot">🔍</div>
+  <span class="deco" style="top:15%;left:10%;animation:float 4s ease-in-out infinite">✦</span>
+  <span class="deco" style="top:25%;right:15%;animation:float 3s ease-in-out 0.5s infinite;color:var(--pop-pink)">◆</span>
+  <span class="deco" style="bottom:20%;left:20%;animation:float 3.5s ease-in-out 1s infinite;color:var(--pop-yellow)">●</span>
+</section>
+
+<!-- SLIDE 2: Problem -->
+<section class="slide" id="slide-1">
+  <h2 class="anim">😵 <span class="c-pink">現在的狀況</span></h2>
+  <p class="subtitle anim">每個人都找 10號 做網站健檢，10號快炸了</p>
+
+  <div class="problem-scene anim">
+    <div class="person-stack">
+      <div class="person-bubble">
+        <span class="emoji">🙋</span>
+        <span>AE-A：「幫我看一下這個客戶網站」</span>
+      </div>
+      <div class="person-bubble">
+        <span class="emoji">🙋‍♀️</span>
+        <span>AE-B：「這個網站 SEO 狀況怎樣？」</span>
+      </div>
+      <div class="person-bubble">
+        <span class="emoji">🙋</span>
+        <span>AE-C：「客戶問 Schema 有沒有加」</span>
+      </div>
+      <div class="person-bubble">
+        <span class="emoji">🙋‍♀️</span>
+        <span>CS-D：「幫看一下 robots.txt」</span>
+      </div>
+    </div>
+
+    <div class="arrow-rain">
+      <span>→</span>
+      <span>→</span>
+      <span>→</span>
+      <span>→</span>
+    </div>
+
+    <div class="victim-card">
+      <span class="emoji wiggle">🫠</span>
+      <div class="name">10號</div>
+      <div class="status">● 分身乏術中...</div>
+    </div>
+  </div>
+
+  <div class="problem-stats anim">
+    <div class="stat-pill">
+      <span class="num c-yellow">⏱️</span>
+      <span>每次健檢要 <strong class="c-yellow">30-60 分鐘</strong></span>
+    </div>
+    <div class="stat-pill">
+      <span class="num c-pink">🔄</span>
+      <span>其中 <strong class="c-pink">80% 是重複動作</strong></span>
+    </div>
+    <div class="stat-pill">
+      <span class="num c-blue">📋</span>
+      <span>檢查項目 <strong class="c-blue">都是固定的</strong></span>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 3: Solution -->
+<section class="slide" id="slide-2">
+  <h2 class="anim">💡 <span class="c-yellow">解法：用程式自動掃</span></h2>
+  <p class="subtitle anim">我們已經有一套 Python 掃描工具，一行指令就跑完</p>
+
+  <div class="solution-diagram anim">
+    <div class="sol-row">
+      <div class="sol-box pink" style="animation-delay:0.1s">
+        <div class="icon">🧑‍💼</div>
+        <div>
+          <div class="label">AE / CS</div>
+          <div class="desc">輸入客戶網址</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sol-arrow down float">↓</div>
+
+    <div class="sol-row">
+      <div class="sol-box yellow" style="animation-delay:0.3s">
+        <div class="icon">🐍</div>
+        <div>
+          <div class="label">Python 掃描器</div>
+          <div class="desc">自動掃描全站（約 2-5 分鐘）</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sol-arrow down float-d1">↓</div>
+
+    <div class="sol-row">
+      <div class="sol-box blue" style="animation-delay:0.5s">
+        <div class="icon">📄</div>
+        <div>
+          <div class="label">Markdown 報告</div>
+          <div class="desc">結構化掃描結果</div>
+        </div>
+      </div>
+
+      <div class="sol-arrow float-d2">→</div>
+
+      <div class="sol-box purple" style="animation-delay:0.7s">
+        <div class="icon">✨</div>
+        <div>
+          <div class="label">Claude / AI 分析</div>
+          <div class="desc">GEO 診斷 + 建議</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 4: What it scans -->
+<section class="slide" id="slide-3">
+  <h2 class="anim">🔬 <span class="c-blue">一鍵掃描，全部抓出來</span></h2>
+  <p class="subtitle anim">程式會自動檢查以下所有項目，不用人工一個一個看</p>
+
+  <div class="scan-grid anim">
+    <div class="scan-card">
+      <div class="icon">🤖</div>
+      <div class="name">robots.txt</div>
+      <div class="detail">AI 爬蟲封鎖狀態<br>GPTBot / ClaudeBot / PerplexityBot 等 19 支爬蟲</div>
+    </div>
+    <div class="scan-card">
+      <div class="icon">🏗️</div>
+      <div class="name">Schema 標記</div>
+      <div class="detail">JSON-LD 結構化資料<br>FAQPage / Product / Article 等</div>
+    </div>
+    <div class="scan-card">
+      <div class="icon">📝</div>
+      <div class="name">Meta 資訊</div>
+      <div class="detail">title / description<br>Open Graph 完整度</div>
+    </div>
+    <div class="scan-card">
+      <div class="icon">🗺️</div>
+      <div class="name">Sitemap</div>
+      <div class="detail">sitemap.xml 是否存在<br>頁面收錄狀態</div>
+    </div>
+    <div class="scan-card">
+      <div class="icon">📊</div>
+      <div class="name">標題結構</div>
+      <div class="detail">H1-H3 層級分析<br>標題內容完整度</div>
+    </div>
+    <div class="scan-card">
+      <div class="icon">🖼️</div>
+      <div class="name">圖片 Alt</div>
+      <div class="detail">有 / 空 / 無 alt 統計<br>無障礙友善度</div>
+    </div>
+    <div class="scan-card">
+      <div class="icon">🔗</div>
+      <div class="name">連結分析</div>
+      <div class="detail">內部 / 外部連結<br>Anchor Text 品質</div>
+    </div>
+    <div class="scan-card">
+      <div class="icon">📅</div>
+      <div class="name">內容新鮮度</div>
+      <div class="detail">發布 / 更新日期<br>內容字數分析</div>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 5: Before / After -->
+<section class="slide" id="slide-4">
+  <h2 class="anim">⚡ <span class="c-orange">Before vs After</span></h2>
+
+  <div class="compare-container anim">
+    <div class="compare-card before">
+      <div class="tag">😰 現在</div>
+      <ul class="compare-list">
+        <li><span class="icon">⏱️</span><span>一個網站要花 <strong class="c-pink">30-60 分鐘</strong>手動檢查</span></li>
+        <li><span class="icon">🧑‍💻</span><span>只有 <strong class="c-pink">10號能做</strong>，瓶頸在一個人身上</span></li>
+        <li><span class="icon">📋</span><span>每次都在 <strong class="c-pink">重複同樣的步驟</strong></span></li>
+        <li><span class="icon">😫</span><span>AE 要排隊等，<strong class="c-pink">影響提案速度</strong></span></li>
+      </ul>
+    </div>
+
+    <div class="compare-card after">
+      <div class="tag">🎉 之後</div>
+      <ul class="compare-list">
+        <li><span class="icon">⚡</span><span>一行指令，<strong class="c-green">2-5 分鐘</strong>自動跑完</span></li>
+        <li><span class="icon">👥</span><span><strong class="c-green">任何人都能跑</strong>，不用等 10號</span></li>
+        <li><span class="icon">🤖</span><span>程式自動檢查 <strong class="c-green">19 支 AI 爬蟲</strong>等 8 大項</span></li>
+        <li><span class="icon">🚀</span><span>10號專注在 <strong class="c-green">高價值的分析判斷</strong></span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 6: Benefits -->
+<section class="slide" id="slide-5">
+  <h2 class="anim">🎯 <span class="c-green">三贏</span></h2>
+
+  <div class="benefit-row anim">
+    <div class="benefit-card">
+      <span class="emoji float">🧑‍💼</span>
+      <h3>AE / CS</h3>
+      <p>自己就能跑健檢<br><strong class="c-yellow">不用等、不用排隊</strong><br>提案速度 ↑↑</p>
+    </div>
+    <div class="benefit-card">
+      <span class="emoji float-d1">🧑‍💻</span>
+      <h3>10號</h3>
+      <p>從重複勞動中解放<br><strong class="c-blue">專注高價值工作</strong><br>策略分析、技術判斷</p>
+    </div>
+    <div class="benefit-card">
+      <span class="emoji float-d2">🏢</span>
+      <h3>公司</h3>
+      <p>健檢品質一致化<br><strong class="c-green">不漏檢、不遺漏</strong><br>輸出報告可累積</p>
+    </div>
+  </div>
+</section>
+
+<!-- SLIDE 7: CTA -->
+<section class="slide" id="slide-6">
+  <h2 class="anim">🚀 <span class="c-purple">接下來怎麼做？</span></h2>
+
+  <div class="cta-box anim">
+    <span class="big-emoji">🐍</span>
+    <h3>工具已經做好了</h3>
+    <p>
+      只需要 <strong class="c-yellow">教大家怎麼跑一行指令</strong>，<br>
+      就能讓每個 AE / CS 自己完成基礎健檢。<br><br>
+      <span class="c-blue">10號可以專心做「人才能做的事」</span>：<br>
+      深度策略分析、客製化建議、技術問題排除。
+    </p>
+  </div>
+
+  <p class="subtitle anim" style="margin-top:32px;font-size:20px">
+    <span class="c-green">大家覺得這個方向 OK 嗎？💬</span>
+  </p>
+</section>
+
+<script>
+// Navigation dots
+const slides = document.querySelectorAll('.slide');
+const nav = document.getElementById('nav');
+
+slides.forEach((_, i) => {
+  const dot = document.createElement('button');
+  dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+  dot.onclick = () => slides[i].scrollIntoView({ behavior: 'smooth' });
+  nav.appendChild(dot);
+});
+
+// Scroll observer
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const index = Array.from(slides).indexOf(entry.target);
+      document.querySelectorAll('.nav-dot').forEach((d, i) => d.classList.toggle('active', i === index));
+      entry.target.querySelectorAll('.anim').forEach((el, i) => {
+        setTimeout(() => el.classList.add('visible'), i * 120);
+      });
+    }
+  });
+}, { threshold: 0.35 });
+
+slides.forEach(s => observer.observe(s));
+
+// Fallback
+setTimeout(() => {
+  if (!document.querySelector('.anim.visible')) {
+    document.querySelectorAll('.anim').forEach(el => el.classList.add('visible'));
+  }
+}, 1500);
+
+// First slide immediate
+setTimeout(() => {
+  document.getElementById('slide-0')?.querySelectorAll('.anim').forEach(el => el.classList.add('visible'));
+}, 100);
+
+// Keyboard nav
+document.addEventListener('keydown', (e) => {
+  const current = [...slides].findIndex(s => {
+    const r = s.getBoundingClientRect();
+    return r.top >= -100 && r.top < window.innerHeight / 2;
+  });
+  if (e.key === 'ArrowDown' || e.key === ' ') {
+    e.preventDefault();
+    slides[Math.min(current + 1, slides.length - 1)]?.scrollIntoView({ behavior: 'smooth' });
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    slides[Math.max(current - 1, 0)]?.scrollIntoView({ behavior: 'smooth' });
+  }
+});
+</script>
+
+</body>
+</html>
